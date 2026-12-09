@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({
 const roomId=location.pathname.split('/').pop(),socket=io();
 const tok=localStorage['tok_'+roomId]||(localStorage['tok_'+roomId]=Math.random().toString(36).slice(2)+Date.now());
 const cv=$('c'),ctx=cv.getContext('2d'),W=720,CN=84,CW=(W-2*CN)/9;cv.width=cv.height=W;
-let B,G,YOU,first=true,lastMoveSeq=0,lastRoll=0,lastCard=0,rollUntil=0;const shown={},walk={};
+let B,G,YOU,first=true,lastMoveSeq=0,lastRoll=0,lastCard=0,rollUntil=0,lastEv=0,lastTurn=-1;const shown={},walk={};
 // ---- Sprites opcionales: si el PNG existe en /public/img se usa, si no se dibuja un reemplazo ----
 const IMG={};const img=n=>IMG[n]||(IMG[n]=(()=>{const o={ok:false,im:new Image()};o.im.onload=()=>o.ok=true;o.im.src='/img/'+n+'.png';return o})());
 // board.png (720x720 fondo) · sq_<0-39>.png (icono casilla) · token_<0-7>.png (ficha) · dice.png (6 cuadros en fila)
@@ -23,21 +23,23 @@ function pips(v,x,y,s){ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(x,y,s,
 function drawDie(v,x,y,s){const d=img('dice');if(d.ok)ctx.drawImage(d.im,(v-1)*d.im.height,0,d.im.height,d.im.height,x,y,s,s);else pips(v,x,y,s)}
 function frame(){ctx.clearRect(0,0,W,W);const bg=img('board');if(bg.ok)ctx.drawImage(bg.im,0,0,W,W);else{ctx.fillStyle='#14121f';ctx.fillRect(0,0,W,W)}
  if(B){for(let i=0;i<40;i++)drawSquare(i);
-  if(G&&G.phase!=='lobby'){const r=performance.now()<rollUntil,d=r?[1+(performance.now()/90|0)%6,1+(performance.now()/70|0)%6]:G.dice;drawDie(d[0],W/2-85,W/2-35,70);drawDie(d[1],W/2+15,W/2-35,70)}
+  if(G&&G.phase!=='lobby'){const r=performance.now()<rollUntil,d=r?[1+(performance.now()/90|0)%6,1+(performance.now()/70|0)%6]:G.dice;drawDie(d[0],W/2-85,CN+40,70);drawDie(d[1],W/2+15,CN+40,70)}
   if(G)G.players.forEach((p,n)=>{if(p.bankrupt)return;const[x,y,w,h]=rect(shown[p.id]??p.pos),same=G.players.filter(q=>!q.bankrupt&&(shown[q.id]??q.pos)===(shown[p.id]??p.pos)),k=same.indexOf(p);
    const px=x+w/2+(k%3-1)*14,py=y+h/2+(Math.floor(k/3)-.3)*16+6,t=img('token_'+n);if(G.players[G.turn].id===p.id&&G.phase==='play'){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,12,0,7);ctx.stroke()}
    if(t.ok)ctx.drawImage(t.im,px-14,py-14,28,28);else{ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(px,py,9,0,7);ctx.fill();ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.stroke()}})}
  requestAnimationFrame(frame)}
-setInterval(()=>{for(const id in walk)if(walk[id]>0){shown[id]=(shown[id]+1)%40;walk[id]--}},170);
+setInterval(()=>{for(const id in walk)if(walk[id]>0){shown[id]=(shown[id]+1)%40;walk[id]--;snd('step')}},170);
 function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(t._t);t._t=setTimeout(()=>t.style.opacity=0,2600)}
 const act=a=>socket.emit('action',a,r=>r&&r.error&&toast(r.error));
 socket.on('state',g=>{G=g;
  if(g.lastMove&&g.lastMove.seq!==lastMoveSeq){lastMoveSeq=g.lastMove.seq;if(!first){const m=g.lastMove;if(m.steps>0){shown[m.pid]=m.from;walk[m.pid]=m.steps}else{shown[m.pid]=m.to;walk[m.pid]=0}}}
- if(g.rollSeq!==lastRoll){lastRoll=g.rollSeq;if(!first)rollUntil=performance.now()+700}
- if(g.lastCard&&g.lastCard.seq!==lastCard){lastCard=g.lastCard.seq;if(!first)toast('🃏 '+g.lastCard.text)}
+ if(g.rollSeq!==lastRoll){lastRoll=g.rollSeq;if(!first){rollUntil=performance.now()+700;snd('dice')}}
+ if(g.lastCard&&g.lastCard.seq!==lastCard){lastCard=g.lastCard.seq;if(!first){toast('🃏 '+g.lastCard.text);snd('card')}}
+ if(g.lastEvent&&g.lastEvent.seq!==lastEv){lastEv=g.lastEvent.seq;if(!first)snd(g.lastEvent.type)}
+ if(!first&&g.phase==='play'&&g.turn!==lastTurn&&g.players[g.turn].id===YOU)snd('turn');lastTurn=g.turn;
  g.players.forEach(p=>{if(!walk[p.id])shown[p.id]=p.pos});first=false;ui()});
 function ui(){const g=G,me=g.players.find(p=>p.id===YOU),mt=g.phase==='play'&&g.players[g.turn].id===YOU;
- $('invite').innerHTML=`Invita con este link:<br><input readonly style="width:100%" value="${location.href}" onclick="this.select()">`;
+ $('invite').innerHTML=`Invita con este link: <button class=sm onclick="toggleMute()">${muted?'🔇':'🔊'}</button><br><input readonly style="width:100%" value="${location.href}" onclick="this.select()">`;
  $('players').innerHTML=g.players.map((p,i)=>`<div class="pl ${g.phase==='play'&&g.turn===i?'turn':''} ${p.bankrupt?'out':''}"><i class=dot style="background:${p.color}"></i>${esc(p.name)}${p.id===YOU?' (tú)':''}${p.inJail?' ⛓️':''}${p.connected?'':' 💤'}<b>$${p.cash}</b></div>`).join('');
  let h='';const bt=(t,a,c='',d=false)=>`<button class="${c}" ${d?'disabled':''} onclick='act(${JSON.stringify(a)})'>${t}</button>`;
  if(g.phase==='lobby')h=YOU==='p0'?bt('▶ Iniciar partida',{type:'start'},'',g.players.length<2):'Esperando al anfitrión…';
@@ -47,9 +49,8 @@ function ui(){const g=G,me=g.players.find(p=>p.id===YOU),mt=g.phase==='play'&&g.
   if(pb){const s=B.squares[g.pendingBuy.idx];h+=bt(`Comprar ${esc(s.name)} ($${s.price})`,{type:'buy'})+bt('No comprar',{type:'decline'},'red')}
   if(db)h+=bt(`Pagar deuda $${g.debt.amount}`,{type:'payDebt'},'',me.cash<g.debt.amount);
   if(mt&&!g.canRoll&&!g.pendingBuy&&!g.debt)h+=bt('Terminar turno',{type:'endTurn'});
-  if(me&&!me.bankrupt)h+=`<button class="red sm" onclick="confirm('¿Declararte en bancarrota?')&&act({type:'bankrupt'})">Bancarrota</button>`;
-  if(!mt&&!pb&&!db)h=`Turno de ${esc(g.players[g.turn].name)}… `+h}
- $('actions').innerHTML=h;
+    if(!mt&&!pb&&!db)h=`Turno de ${esc(g.players[g.turn].name)}… `+h}
+ $('actions').innerHTML=h;$('bk').style.display=g.phase==='play'&&me&&!me.bankrupt?'block':'none';
  $('mine').innerHTML=g.phase==='lobby'?'':'<b>Mis propiedades</b>'+Object.keys(g.props).filter(i=>g.props[i].owner===YOU).map(i=>{const s=B.squares[i],p=g.props[i];
   return`<div class=r><span>${esc(s.name)} ${p.houses?(p.houses===5?'🏨':'🏠'.repeat(p.houses)):''}${p.mortgaged?' (hip.)':''}</span>${s.type==='property'?bt('+',{type:'build',idx:+i},'sm')+bt('−',{type:'sellHouse',idx:+i},'sm'):''}${bt(p.mortgaged?'Deship.':'Hip.',{type:p.mortgaged?'unmortgage':'mortgage',idx:+i},'sm')}</div>`}).join('')||'<br>Aún no tienes propiedades';
  $('log').innerHTML=g.log.map(esc).join('<br>');$('log').scrollTop=1e5}
@@ -62,4 +63,9 @@ function join(name){socket.emit('join',{roomId,name,token:tok},r=>{if(r.error){a
 socket.on('connect',()=>{const n=localStorage.name;if(n&&B)join(n)});
 $('go').onclick=()=>{const n=$('nm').value.trim()||'Jugador';localStorage.name=n;join(n)};
 fetch('/board.json').then(r=>r.json()).then(b=>{B=b;if(localStorage.name&&socket.connected)join(localStorage.name);if(localStorage.name)$('ov').style.display='none'});
+// ---- Sonidos opcionales: pon archivos .mp3 en /public/sounds con estos nombres ----
+const SND={};let muted=localStorage.muted==='1';
+['dice','step','buy','rent','tax','salary','build','jail','card','bankrupt','win','turn'].forEach(n=>{const o=SND[n]={ok:false,a:new Audio()};o.a.addEventListener('canplaythrough',()=>o.ok=true);o.a.src='/sounds/'+n+'.mp3'});
+function snd(n){const s=SND[n];if(muted||!s||!s.ok)return;const a=s.a.cloneNode();a.volume=.6;a.play().catch(()=>{})}
+function toggleMute(){muted=!muted;localStorage.muted=muted?'1':'0';ui()}
 frame();

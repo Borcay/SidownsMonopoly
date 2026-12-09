@@ -6,6 +6,7 @@ const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],
 function create(){const props={};SQ.forEach(s=>{if(['property','airport','utility'].includes(s.type))props[s.i]={owner:null,houses:0,mortgaged:false}});
  return{phase:'lobby',players:[],turn:0,dice:[1,1],rollSeq:0,canRoll:false,doubles:0,props,pendingBuy:null,debt:null,winner:null,log:[],lastMove:null,lastCard:null,moveSeq:0,cardSeq:0,_decks:null}}
 const log=(g,m)=>{g.log.push(m);if(g.log.length>60)g.log.shift()};
+const ev=(g,type,pid)=>{g.evSeq=(g.evSeq||0)+1;g.lastEvent={seq:g.evSeq,type,pid}};
 const pl=(g,id)=>g.players.find(p=>p.id===id),cur=g=>g.players[g.turn];
 const myTurn=(g,id)=>g.phase==='play'&&cur(g).id===id;
 const grp=i=>SQ.filter(s=>s.group&&s.group===SQ[i].group);
@@ -19,16 +20,16 @@ function charge(g,p,amt,to){ // paga o genera deuda
  if(g.debt&&g.debt.pid===p.id){g.debt.amount+=amt;return}
  if(p.cash>=amt){p.cash-=amt;if(to)pl(g,to).cash+=amt}
  else{g.debt={pid:p.id,amount:amt,to};log(g,`⚠️ ${p.name} debe $${amt}. Debe vender/hipotecar o declararse en bancarrota`)}}
-function jail(g,p){g.moveSeq++;g.lastMove={seq:g.moveSeq,pid:p.id,from:p.pos,steps:0,to:S.jailPos};p.pos=S.jailPos;p.inJail=true;p.jailTurns=0;g.canRoll=false;g.doubles=0;log(g,`🚔 ${p.name} va a prisión`)}
+function jail(g,p){g.moveSeq++;g.lastMove={seq:g.moveSeq,pid:p.id,from:p.pos,steps:0,to:S.jailPos};p.pos=S.jailPos;p.inJail=true;p.jailTurns=0;g.canRoll=false;g.doubles=0;ev(g,'jail',p.id);log(g,`🚔 ${p.name} va a prisión`)}
 function move(g,p,steps){const from=p.pos,to=(from+steps+40)%40;
- if(steps>0&&to<from){p.cash+=S.salary;log(g,`💰 ${p.name} cobra $${S.salary} por pasar por START`)}
+ if(steps>0&&to<from){p.cash+=S.salary;log(g,`💰 ${p.name} cobra $${S.salary} por pasar por START`);ev(g,'salary',p.id)}
  p.pos=to;g.moveSeq++;g.lastMove={seq:g.moveSeq,pid:p.id,from,steps:Math.max(steps,0),to};land(g,p)}
 const goTo=(g,p,t)=>{const s=(t-p.pos+40)%40;if(s)move(g,p,s)};
 function land(g,p){const s=SQ[p.pos];log(g,`${p.name} cae en ${s.name}`);
  if(['property','airport','utility'].includes(s.type)){const pr=g.props[p.pos];
   if(!pr.owner){if(p.cash>=s.price)g.pendingBuy={pid:p.id,idx:p.pos};else log(g,`${p.name} no tiene dinero para comprarla`)}
-  else if(pr.owner!==p.id&&!pr.mortgaged){const r=rentOf(g,p.pos);log(g,`${p.name} paga $${r} de renta a ${pl(g,pr.owner).name}`);charge(g,p,r,pr.owner)}}
- else if(s.type==='tax'){const a=s.percent?Math.floor(p.cash*s.percent/100):s.amount;log(g,`${p.name} paga $${a} de impuesto`);charge(g,p,a,null)}
+  else if(pr.owner!==p.id&&!pr.mortgaged){const r=rentOf(g,p.pos);log(g,`${p.name} paga $${r} de renta a ${pl(g,pr.owner).name}`);ev(g,'rent',p.id);charge(g,p,r,pr.owner)}}
+ else if(s.type==='tax'){const a=s.percent?Math.floor(p.cash*s.percent/100):s.amount;log(g,`${p.name} paga $${a} de impuesto`);ev(g,'tax',p.id);charge(g,p,a,null)}
  else if(s.type==='treasure'||s.type==='surprise')draw(g,p,s.type);
  else if(s.type==='gotojail')jail(g,p)}
 function draw(g,p,kind){const d=g._decks[kind],c=d.l[d.i++%d.l.length];log(g,`🃏 ${c.t}`);g.lastCard={seq:++g.cardSeq,pid:p.id,kind,text:c.t};
@@ -57,7 +58,7 @@ const A={
   if(dbl&&++g.doubles>=3){log(g,`${p.name} sacó 3 dobles seguidos`);jail(g,p);return ok}
   g.canRoll=dbl;if(dbl)log(g,`${p.name} sacó dobles`);move(g,p,sum);return ok},
  buy(g,pid){const b=g.pendingBuy,p=pl(g,pid);if(!b||b.pid!==pid)return err('Nada que comprar');const s=SQ[b.idx];if(p.cash<s.price)return err('Dinero insuficiente');
-  p.cash-=s.price;g.props[b.idx].owner=pid;g.pendingBuy=null;log(g,`🏠 ${p.name} compra ${s.name} por $${s.price}`);return ok},
+  p.cash-=s.price;g.props[b.idx].owner=pid;g.pendingBuy=null;log(g,`🏠 ${p.name} compra ${s.name} por $${s.price}`);ev(g,'buy',pid);return ok},
  decline(g,pid){if(!g.pendingBuy||g.pendingBuy.pid!==pid)return err('Nada que rechazar');g.pendingBuy=null;return ok},
  payJail(g,pid){const p=pl(g,pid);if(!myTurn(g,pid)||!p.inJail||!g.canRoll)return err('No puedes');if(p.cash<S.jailFine)return err('Dinero insuficiente');
   p.cash-=S.jailFine;p.inJail=false;p.jailTurns=0;log(g,`${p.name} paga $${S.jailFine} para salir`);return ok},
@@ -67,12 +68,12 @@ const A={
  bankrupt(g,pid){const p=pl(g,pid);if(!p||p.bankrupt)return err('No puedes');const cr=g.debt&&g.debt.pid===pid?g.debt.to:null;
   for(const i in g.props){const pr=g.props[i];if(pr.owner!==pid)continue;pr.houses=0;if(cr)pr.owner=cr;else{pr.owner=null;pr.mortgaged=false}}
   if(cr)pl(g,cr).cash+=p.cash;p.cash=0;p.bankrupt=true;if(g.debt&&g.debt.pid===pid)g.debt=null;if(g.pendingBuy&&g.pendingBuy.pid===pid)g.pendingBuy=null;
-  log(g,`💀 ${p.name} se declara en bancarrota`);const alive=g.players.filter(x=>!x.bankrupt);
-  if(alive.length===1){g.phase='ended';g.winner=alive[0].id;log(g,`🏆 ¡${alive[0].name} gana!`)}else if(cur(g).id===pid)nextTurn(g);return ok},
+  log(g,`💀 ${p.name} se declara en bancarrota`);ev(g,'bankrupt',pid);const alive=g.players.filter(x=>!x.bankrupt);
+  if(alive.length===1){g.phase='ended';g.winner=alive[0].id;ev(g,'win',alive[0].id);log(g,`🏆 ¡${alive[0].name} gana!`)}else if(cur(g).id===pid)nextTurn(g);return ok},
  build(g,pid,a){const pr=owned(g,pid,a),s=SQ[a.idx],p=pl(g,pid);if(!pr||s.type!=='property')return err('No puedes construir ahí');const G=grp(a.idx);
   if(!owns(g,pid,a.idx))return err('Necesitas todo el grupo de color');if(G.some(x=>g.props[x.i].mortgaged))return err('Hay una propiedad hipotecada en el grupo');
   if(pr.houses>=5)return err('Máximo nivel');if(pr.houses>Math.min(...G.map(x=>g.props[x.i].houses)))return err('Construye parejo en el grupo');
-  if(p.cash<s.houseCost)return err('Dinero insuficiente');p.cash-=s.houseCost;pr.houses++;log(g,`🔨 ${p.name} construye en ${s.name} (nivel ${pr.houses})`);return ok},
+  if(p.cash<s.houseCost)return err('Dinero insuficiente');p.cash-=s.houseCost;pr.houses++;log(g,`🔨 ${p.name} construye en ${s.name} (nivel ${pr.houses})`);ev(g,'build',pid);return ok},
  sellHouse(g,pid,a){const pr=owned(g,pid,a),s=SQ[a.idx];if(!pr||!pr.houses)return err('No hay casas');
   if(pr.houses<Math.max(...grp(a.idx).map(x=>g.props[x.i].houses)))return err('Vende parejo en el grupo');pl(g,pid).cash+=s.houseCost/2;pr.houses--;return ok},
  mortgage(g,pid,a){const pr=owned(g,pid,a),s=SQ[a.idx];if(!pr||pr.mortgaged)return err('No puedes');

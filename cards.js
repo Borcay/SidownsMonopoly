@@ -1,0 +1,4 @@
+// k: money(+/-) | to(casilla) | back(n) | jail | collect(cobra a todos) | pay(paga a todos) | airport(más cercano)
+module.exports={
+treasure:[{t:'Herencia: recibes $100',k:'money',v:100},{t:'Error del banco a tu favor: +$200',k:'money',v:200},{t:'Pagas $50 al médico',k:'money',v:-50},{t:'Avanza hasta START',k:'to',v:0},{t:'Vas directo a prisión',k:'jail'},{t:'Cumpleaños: cada jugador te da $20',k:'collect',v:20},{t:'Pagas $100 de seguro',k:'money',v:-100},{t:'Vendes entradas: +$50',k:'money',v:50}],
+surprise:[{t:'Viaja a Paris',k:'to',v:29},{t:'Viaja a Tel Aviv',k:'to',v:6},{t:'Retrocede 3 casillas',k:'back',v:3},{t:'Multa de velocidad: -$150',k:'money',v:-150},{t:'Ganas un concurso: +$150',k:'money',v:150},{t:'Vas directo a prisión',k:'jail'},{t:'Pagas $25 a cada jugador',k:'pay',v:25},{t:'Avanza al aeropuerto más cercano',k:'airport'}]};

@@ -1,0 +1,41 @@
+DELTARUNE https://sounds.spriters-resource.com/pc_computer/deltarune/?__cf_chl_tk=CiuQANcFse5mgXGtNi8vBzGrqmNNkhi96ySPm5wnvQuu2DJe8LwIMB-wQhdPBasbGmiQBqj6IlU6A3eRRQVbEBPNU4Zn9Am7zXSAfuSKHnXgdEFKgntGGCNht2n8A9XYfnb9aGueUKc59hsY16WNoNXOV6Pi_DazEg6M1VHGkXClb4iy8rCq
+dice (tirar dados): snd_horse_gallop.wav
+step (cada paso de la ficha): x
+buy (compra): snd_scissorbell_lite.wav
+rent (pagar renta): snd_inst_kickdrum.wav
+tax (impuesto): snd_metal_hit.wav
+salary (pasar por START): snd_inst_meow_wave.wav
+build (construir): snd_eye_telegraph.wav
+jail (prisión):  snd_horriblemetalclang.wav
+card (carta): snd_pencilscratch.wav
+bankrupt (bancarrota): snd_ominous_stab_harsh_2.wav
+win (victoria): snd_titan_cure.wav
+turn (es tu turno): snd_plueyrain1.wav
+
+RICHUP https://notificationsounds.com/
+dice (tirar dados): 
+step (cada paso de la ficha): x
+buy (compra):
+rent (pagar renta): 
+tax (impuesto): 
+salary (pasar por START):
+build (construir): 
+jail (prisión):  
+card (carta): 
+bankrupt (bancarrota):
+win (victoria): 
+turn (es tu turno): Joyous
+
+MEME
+dice (tirar dados): 
+step (cada paso de la ficha): x
+buy (compra):
+rent (pagar renta): 
+tax (impuesto): 
+salary (pasar por START):
+build (construir): 
+jail (prisión):  
+card (carta): 
+bankrupt (bancarrota):
+win (victoria): 
+turn (es tu turno): Joyous

@@ -13,3 +13,6 @@ button{background:#5b4b9a;color:#fff;border:0;border-radius:8px;padding:8px 14px
 #actions{background:none;padding:0;justify-content:center;min-height:34px;gap:8px}
 #log{flex:1;min-height:0;width:100%;height:auto;overflow:auto;text-align:center;font-size:12px;background:none;padding:0;color:#aaa}
 #bk{position:fixed;left:10px;bottom:10px;display:none;font-size:11px;opacity:.6;padding:5px 9px}#bk:hover{opacity:1}
+
+#opt{position:fixed;top:10px;right:10px;font-size:18px;padding:4px 9px;opacity:.7}#opt:hover{opacity:1}
+#menu{display:none;position:fixed;inset:0;background:#000b;place-items:center;z-index:5}.mbox{background:#1d1a30;padding:22px;border-radius:12px;display:flex;flex-direction:column;gap:14px;min-width:260px}.mbox h3{margin:0}.mbox label{display:flex;gap:8px;align-items:center;justify-content:space-between}select{padding:5px;border-radius:6px;border:0}

@@ -39,7 +39,7 @@ socket.on('state',g=>{G=g;
  if(!first&&g.phase==='play'&&g.turn!==lastTurn&&g.players[g.turn].id===YOU)snd('turn');lastTurn=g.turn;
  g.players.forEach(p=>{if(!walk[p.id])shown[p.id]=p.pos});first=false;ui()});
 function ui(){const g=G,me=g.players.find(p=>p.id===YOU),mt=g.phase==='play'&&g.players[g.turn].id===YOU;
- $('invite').innerHTML=`Invita con este link: <button class=sm onclick="toggleMute()">${muted?'🔇':'🔊'}</button><br><input readonly style="width:100%" value="${location.href}" onclick="this.select()">`;
+ $('invite').innerHTML=`Invita con este link:<br><input readonly style="width:100%" value="${location.href}" onclick="this.select()">`;
  $('players').innerHTML=g.players.map((p,i)=>`<div class="pl ${g.phase==='play'&&g.turn===i?'turn':''} ${p.bankrupt?'out':''}"><i class=dot style="background:${p.color}"></i>${esc(p.name)}${p.id===YOU?' (tú)':''}${p.inJail?' ⛓️':''}${p.connected?'':' 💤'}<b>$${p.cash}</b></div>`).join('');
  let h='';const bt=(t,a,c='',d=false)=>`<button class="${c}" ${d?'disabled':''} onclick='act(${JSON.stringify(a)})'>${t}</button>`;
  if(g.phase==='lobby')h=YOU==='p0'?bt('▶ Iniciar partida',{type:'start'},'',g.players.length<2):'Esperando al anfitrión…';
@@ -63,9 +63,15 @@ function join(name){socket.emit('join',{roomId,name,token:tok},r=>{if(r.error){a
 socket.on('connect',()=>{const n=localStorage.name;if(n&&B)join(n)});
 $('go').onclick=()=>{const n=$('nm').value.trim()||'Jugador';localStorage.name=n;join(n)};
 fetch('/board.json').then(r=>r.json()).then(b=>{B=b;if(localStorage.name&&socket.connected)join(localStorage.name);if(localStorage.name)$('ov').style.display='none'});
-// ---- Sonidos opcionales: pon archivos .mp3 en /public/sounds con estos nombres ----
-const SND={};let muted=localStorage.muted==='1';
-['dice','step','buy','rent','tax','salary','build','jail','card','bankrupt','win','turn'].forEach(n=>{const o=SND[n]={ok:false,a:new Audio()};o.a.addEventListener('canplaythrough',()=>o.ok=true);o.a.src='/sounds/'+n+'.mp3'});
-function snd(n){const s=SND[n];if(muted||!s||!s.ok)return;const a=s.a.cloneNode();a.volume=.6;a.play().catch(()=>{})}
-function toggleMute(){muted=!muted;localStorage.muted=muted?'1':'0';ui()}
+// ---- Sonidos: public/sounds/<pack>/<nombre>.wav|mp3|ogg · los packs se listan en public/sounds/packs.json ----
+const NAMES=['dice','step','buy','rent','tax','salary','build','jail','card','bankrupt','win','turn'],EXT=['wav','mp3','ogg'];
+let SND={},PACKS=[],pack=localStorage.pack||'deltarune',muted=localStorage.muted==='1',vol=(localStorage.vol??60)/100;
+function loadPack(id){pack=id;localStorage.pack=id;SND={};NAMES.forEach(n=>{const o=SND[n]={ok:false,a:new Audio()};let k=0;o.a.addEventListener('canplaythrough',()=>o.ok=true);o.a.onerror=()=>{if(++k<EXT.length)o.a.src=`/sounds/${id}/${n}.${EXT[k]}`};o.a.src=`/sounds/${id}/${n}.${EXT[0]}`})}
+function snd(n){const s=SND[n];if(muted||!s||!s.ok)return;const a=s.a.cloneNode();a.volume=vol;a.play().catch(()=>{})}
+fetch('/sounds/packs.json').then(r=>r.json()).then(p=>{PACKS=p;if(!p.some(x=>x.id===pack))pack=p[0].id;loadPack(pack)}).catch(()=>loadPack(pack));
+function openMenu(){$('pk').innerHTML=PACKS.map(p=>`<option value="${esc(p.id)}" ${p.id===pack?'selected':''}>${esc(p.name)}</option>`).join('');$('vol').value=vol*100;$('mut').checked=muted;$('menu').style.display='grid'}
+function closeMenu(){$('menu').style.display='none'}
+$('vol').oninput=e=>{vol=e.target.value/100;localStorage.vol=e.target.value};$('vol').onchange=()=>snd('buy');
+$('mut').onchange=e=>{muted=e.target.checked;localStorage.muted=muted?'1':'0'};
+$('pk').onchange=e=>{loadPack(e.target.value);setTimeout(()=>snd('buy'),500)};
 frame();

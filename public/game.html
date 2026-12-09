@@ -3,4 +3,6 @@
 <div id=side><div class=card id=invite></div><div class=card id=players></div><div class=card id=info>Haz clic en una casilla para ver su ficha.</div><div class=card id=mine></div></div></div>
 <button id=bk class=red onclick="confirm('¿Seguro que quieres declararte en bancarrota?')&&act({type:'bankrupt'})">🏳 Bancarrota</button>
 <div id=ov><div><input id=nm placeholder="Tu nombre" maxlength=14><button id=go>Entrar</button></div></div><div id=toast></div>
+<button id=opt onclick="openMenu()">⚙️</button>
+<div id=menu><div class=mbox><h3>Opciones</h3><label>Volumen <input type=range id=vol min=0 max=100></label><label><input type=checkbox id=mut> Silenciar</label><label>Pack de sonidos <select id=pk></select></label><button onclick="closeMenu()">Cerrar</button></div></div>
 <script src=/socket.io/socket.io.js></script><script src=/client.js></script>

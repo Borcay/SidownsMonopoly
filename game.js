@@ -4,9 +4,9 @@ const COL=['#e74c3c','#3498db','#2ecc71','#f1c40f','#9b59b6','#e67e22','#1abc9c'
 const rnd=n=>Math.floor(Math.random()*n),err=error=>({error}),ok={ok:true};
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 function create(){const props={};SQ.forEach(s=>{if(['property','airport','utility'].includes(s.type))props[s.i]={owner:null,houses:0,mortgaged:false}});
- return{phase:'lobby',players:[],turn:0,dice:[1,1],rollSeq:0,canRoll:false,doubles:0,props,pendingBuy:null,debt:null,winner:null,log:[],lastMove:null,lastCard:null,moveSeq:0,cardSeq:0,_decks:null}}
+ return{phase:'lobby',players:[],turn:0,dice:[1,1],rollSeq:0,canRoll:false,doubles:0,props,pendingBuy:null,debt:null,winner:null,log:[],lastMove:null,lastCard:null,moveSeq:0,cardSeq:0,moves:[],events:[],rollAnim:1,trades:[],tradeSeq:0,_decks:null}}
 const log=(g,m)=>{g.log.push(m);if(g.log.length>60)g.log.shift()};
-const ev=(g,type,pid)=>{g.evSeq=(g.evSeq||0)+1;g.lastEvent={seq:g.evSeq,type,pid}};
+const ev=(g,type,pid)=>{g.evSeq=(g.evSeq||0)+1;g.events.push({seq:g.evSeq,type,pid});if(g.events.length>12)g.events.shift()};
 const pl=(g,id)=>g.players.find(p=>p.id===id),cur=g=>g.players[g.turn];
 const myTurn=(g,id)=>g.phase==='play'&&cur(g).id===id;
 const grp=i=>SQ.filter(s=>s.group&&s.group===SQ[i].group);
@@ -20,10 +20,10 @@ function charge(g,p,amt,to){ // paga o genera deuda
  if(g.debt&&g.debt.pid===p.id){g.debt.amount+=amt;return}
  if(p.cash>=amt){p.cash-=amt;if(to)pl(g,to).cash+=amt}
  else{g.debt={pid:p.id,amount:amt,to};log(g,`⚠️ ${p.name} debe $${amt}. Debe vender/hipotecar o declararse en bancarrota`)}}
-function jail(g,p){g.moveSeq++;g.lastMove={seq:g.moveSeq,pid:p.id,from:p.pos,steps:0,to:S.jailPos};p.pos=S.jailPos;p.inJail=true;p.jailTurns=0;g.canRoll=false;g.doubles=0;ev(g,'jail',p.id);log(g,`🚔 ${p.name} va a prisión`)}
+function jail(g,p){g.moves.push({pid:p.id,from:p.pos,to:S.jailPos,steps:0});p.pos=S.jailPos;p.inJail=true;p.jailTurns=0;g.canRoll=false;g.doubles=0;ev(g,'jail',p.id);log(g,`🚔 ${p.name} va a prisión`)}
 function move(g,p,steps){const from=p.pos,to=(from+steps+40)%40;
  if(steps>0&&to<from){p.cash+=S.salary;log(g,`💰 ${p.name} cobra $${S.salary} por pasar por START`);ev(g,'salary',p.id)}
- p.pos=to;g.moveSeq++;g.lastMove={seq:g.moveSeq,pid:p.id,from,steps:Math.max(steps,0),to};land(g,p)}
+ p.pos=to;g.moves.push({pid:p.id,from,to,steps});land(g,p)}
 const goTo=(g,p,t)=>{const s=(t-p.pos+40)%40;if(s)move(g,p,s)};
 function land(g,p){const s=SQ[p.pos];log(g,`${p.name} cae en ${s.name}`);
  if(['property','airport','utility'].includes(s.type)){const pr=g.props[p.pos];
@@ -45,11 +45,17 @@ function addPlayer(g,name,token){if(g.phase!=='lobby')return err('La partida ya 
  const n=g.players.length,player={id:'p'+n,token,name:(name||'Jugador').slice(0,14),color:COL[n],cash:S.startCash,pos:0,inJail:false,jailTurns:0,bankrupt:false,connected:true};
  g.players.push(player);return{player}}
 const owned=(g,pid,a)=>{const pr=g.props[a.idx];return pr&&pr.owner===pid?pr:null};
+function tradeErr(g,t){const a=pl(g,t.from),b=pl(g,t.to);if(!a||!b||a.bankrupt||b.bankrupt)return'Jugador no disponible';
+ if(!t.give.cash&&!t.get.cash&&!t.give.props.length&&!t.get.props.length)return'La oferta está vacía';
+ if(a.cash<t.give.cash)return`${a.name} no tiene $${t.give.cash}`;if(b.cash<t.get.cash)return`${b.name} no tiene $${t.get.cash}`;
+ for(const[o,l]of[[t.from,t.give.props],[t.to,t.get.props]])for(const i of l){const pr=g.props[i];if(!pr||pr.owner!==o)return'Propiedad inválida';
+  if(SQ[i].group&&grp(i).some(s=>g.props[s.i].houses>0))return`Vende las casas de ${SQ[i].name} antes de tradearla`}
+ return null}
 const A={
  start(g,pid){if(g.phase!=='lobby'||pid!=='p0')return err('Solo el anfitrión puede iniciar');if(g.players.length<2)return err('Mínimo 2 jugadores');
   g._decks={treasure:{l:shuf(CARDS.treasure),i:0},surprise:{l:shuf(CARDS.surprise),i:0}};g.phase='play';g.turn=0;g.canRoll=true;log(g,`🎲 ¡Comienza la partida! Turno de ${cur(g).name}`);return ok},
  roll(g,pid){if(!myTurn(g,pid))return err('No es tu turno');if(!g.canRoll)return err('Ya tiraste');if(g.debt||g.pendingBuy)return err('Resuelve lo pendiente');
-  const p=cur(g),d=[1+rnd(6),1+rnd(6)],dbl=d[0]===d[1],sum=d[0]+d[1];g.dice=d;g.rollSeq++;
+  const p=cur(g),d=[1+rnd(6),1+rnd(6)],dbl=d[0]===d[1],sum=d[0]+d[1];g.dice=d;g.rollSeq++;g.moves=[];g.rollAnim=1+rnd(10);
   if(p.inJail){
    if(dbl){p.inJail=false;p.jailTurns=0;g.canRoll=false;log(g,`${p.name} sale de prisión con dobles`);move(g,p,sum)}
    else if(++p.jailTurns>=S.maxJailTurns){p.inJail=false;p.jailTurns=0;g.canRoll=false;log(g,`${p.name} paga $${S.jailFine} y sale`);charge(g,p,S.jailFine,null);move(g,p,sum)}
@@ -67,7 +73,7 @@ const A={
   p.cash-=d.amount;if(d.to)pl(g,d.to).cash+=d.amount;g.debt=null;return ok},
  bankrupt(g,pid){const p=pl(g,pid);if(!p||p.bankrupt)return err('No puedes');const cr=g.debt&&g.debt.pid===pid?g.debt.to:null;
   for(const i in g.props){const pr=g.props[i];if(pr.owner!==pid)continue;pr.houses=0;if(cr)pr.owner=cr;else{pr.owner=null;pr.mortgaged=false}}
-  if(cr)pl(g,cr).cash+=p.cash;p.cash=0;p.bankrupt=true;if(g.debt&&g.debt.pid===pid)g.debt=null;if(g.pendingBuy&&g.pendingBuy.pid===pid)g.pendingBuy=null;
+  if(cr)pl(g,cr).cash+=p.cash;p.cash=0;p.bankrupt=true;g.trades=g.trades.filter(t=>t.from!==pid&&t.to!==pid);if(g.debt&&g.debt.pid===pid)g.debt=null;if(g.pendingBuy&&g.pendingBuy.pid===pid)g.pendingBuy=null;
   log(g,`💀 ${p.name} se declara en bancarrota`);ev(g,'bankrupt',pid);const alive=g.players.filter(x=>!x.bankrupt);
   if(alive.length===1){g.phase='ended';g.winner=alive[0].id;ev(g,'win',alive[0].id);log(g,`🏆 ¡${alive[0].name} gana!`)}else if(cur(g).id===pid)nextTurn(g);return ok},
  build(g,pid,a){const pr=owned(g,pid,a),s=SQ[a.idx],p=pl(g,pid);if(!pr||s.type!=='property')return err('No puedes construir ahí');const G=grp(a.idx);
@@ -79,7 +85,18 @@ const A={
  mortgage(g,pid,a){const pr=owned(g,pid,a),s=SQ[a.idx];if(!pr||pr.mortgaged)return err('No puedes');
   if(s.group&&grp(a.idx).some(x=>g.props[x.i].houses>0))return err('Vende primero las casas del grupo');pl(g,pid).cash+=s.price/2;pr.mortgaged=true;return ok},
  unmortgage(g,pid,a){const pr=owned(g,pid,a),s=SQ[a.idx],p=pl(g,pid);if(!pr||!pr.mortgaged)return err('No está hipotecada');
-  const c=Math.ceil(s.price/2*1.1);if(p.cash<c)return err(`Necesitas $${c}`);p.cash-=c;pr.mortgaged=false;return ok}};
+  const c=Math.ceil(s.price/2*1.1);if(p.cash<c)return err(`Necesitas $${c}`);p.cash-=c;pr.mortgaged=false;return ok},
+ tradeOffer(g,pid,a){const me=pl(g,pid),to=pl(g,a.to);if(!to||to.bankrupt||a.to===pid)return err('Jugador inválido');
+  const cl=x=>({cash:Math.max(0,Math.floor(+(x&&x.cash)||0)),props:[...new Set(((x&&x.props)||[]).map(Number))].slice(0,30)});
+  const t={id:++g.tradeSeq,from:pid,to:a.to,give:cl(a.give),get:cl(a.get)},e=tradeErr(g,t);if(e)return err(e);
+  if(g.trades.filter(x=>x.from===pid).length>=3)return err('Ya tienes 3 ofertas pendientes');
+  g.trades.push(t);log(g,`🤝 ${me.name} le propone un trato a ${to.name}`);ev(g,'trade',pid);return ok},
+ tradeAccept(g,pid,a){const t=g.trades.find(x=>x.id===a.id);if(!t||t.to!==pid)return err('Oferta inválida');const e=tradeErr(g,t);if(e)return err(e);
+  const x=pl(g,t.from),y=pl(g,t.to);x.cash+=t.get.cash-t.give.cash;y.cash+=t.give.cash-t.get.cash;
+  t.give.props.forEach(i=>g.props[i].owner=t.to);t.get.props.forEach(i=>g.props[i].owner=t.from);
+  g.trades=g.trades.filter(q=>q!==t);log(g,`🤝 ${y.name} acepta el trato de ${x.name}`);ev(g,'trade',pid);return ok},
+ tradeReject(g,pid,a){const t=g.trades.find(x=>x.id===a.id);if(!t||(t.to!==pid&&t.from!==pid))return err('Oferta inválida');
+  g.trades=g.trades.filter(q=>q!==t);log(g,t.to===pid?`${pl(g,pid).name} rechaza el trato de ${pl(g,t.from).name}`:`${pl(g,pid).name} cancela su oferta`);return ok}};
 function act(g,pid,a){const f=A[a&&a.type];if(!f||!Object.hasOwn(A,a.type))return err('Acción inválida');if(a.type!=='start'&&g.phase!=='play')return err('La partida no está en curso');return f(g,pid,a)}
 const view=g=>{const{_decks,...r}=g;return{...r,players:g.players.map(({token,...p})=>p)}};
 module.exports={create,addPlayer,act,view};
